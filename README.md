@@ -1,3 +1,0 @@
-# VKR_virtual_device_for_semantic_network_visualization
-
-test
