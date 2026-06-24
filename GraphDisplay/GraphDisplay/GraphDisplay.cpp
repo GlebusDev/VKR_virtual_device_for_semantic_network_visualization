@@ -406,6 +406,17 @@ void GraphDisplay::ProgFU(long int MK, LoadPoint Load, FU* Sender)
     case 5: // ExtendSet Установить флаг разворачивания всех ветвей иерархического списка
         Extend = Load.toBool();
         break;
+    case 10: // MnemoTableSet Установить ссылку на ФУ мнемоник или список мнемоник
+        if (Load.isFU()) {
+            mnemoToStr.MnemoList = (FU*)Load.Point;
+            mnemoToStr.MnemoListExt = true; // Установить флаг внешнего ФУ списка лексем
+        }
+        else {
+            mnemoToStr.MnemoList = new List(Bus, nullptr);
+            mnemoToStr.MnemoList->ProgFU(1, Load, Sender); // Установка списка лексем в ФУ списка
+            mnemoToStr.MnemoListExt = false; // Установить флаг внешнего ФУ списка лексем
+        }
+        break;
     default:
         CommonMk(MK, Load);
         break;
@@ -541,7 +552,7 @@ void GraphDisplay::DisplayGraphWindow()
         Fl_Group* customTab = new Fl_Group(0, 30, 800, 570, "Интерактивная визуализация");
 
         LayoutBridge bridge;
-        GraphCanvas::PrepareCanvasData(self->GraphUk, bridge);
+        GraphCanvas::PrepareCanvasData(self->GraphUk, bridge, self->mnemoToStr);
 
         Fl_Button* layoutBtn = new Fl_Button(10, 35, 140, 25, "@refresh Авто-раскладка");
 
@@ -600,6 +611,7 @@ void AddLoadPointToTree(
     unordered_map<IC_type, string>& definedICs,
     unordered_map<int, Fl_Tree_Item*>& indexMap,
     int& icCounter,
+    LoadMnemoToStr& mnemoToStr,
     bool isLastArrayElement = false)
 {
     string path = basePath;
@@ -639,7 +651,7 @@ void AddLoadPointToTree(
 
         for (auto& ip : *ic)
         {
-            string childPath = icPath + "/atr " + to_string(ip.atr);
+            string childPath = icPath + "/" + mnemoToStr.AtrConv(ip.atr);
 
             AddLoadPointToTree(
                 tree,
@@ -647,7 +659,8 @@ void AddLoadPointToTree(
                 ip.Load,
                 definedICs,
                 indexMap,
-                icCounter
+                icCounter,
+                mnemoToStr
             );
         }
 
@@ -674,6 +687,7 @@ void AddLoadPointToTree(
                 definedICs,
                 indexMap,
                 icCounter,
+                mnemoToStr,
                 isLast
             );
         }
@@ -681,7 +695,7 @@ void AddLoadPointToTree(
         return;
     }
 
-    path += lp.toStr();
+    path += mnemoToStr.LoadConv(lp);
 
     if (isLastArrayElement)
         path += " ]";
@@ -804,7 +818,7 @@ Fl_Tree* GraphDisplay::CreateFlTree()
 
     for (auto& ip : *GraphUk)
     {
-        string path = rootName + "/atr " + to_string(ip.atr);
+		string path = rootName + "/" + mnemoToStr.AtrConv(ip.atr);
 
         AddLoadPointToTree(
             tree,
@@ -812,7 +826,8 @@ Fl_Tree* GraphDisplay::CreateFlTree()
             ip.Load,
             definedICs,
             treeIcMap,
-            icCounter
+            icCounter,
+            mnemoToStr
         );
     }
 
@@ -852,7 +867,8 @@ string GenerateLoadPointDot(
     string& extraNodes,
     const string& currentNode,
     int& portCounter,
-    const string& prefix)
+    const string& prefix,
+    LoadMnemoToStr mnemoToStr)
 {
     string port = "p" + to_string(portCounter++);
     string label = prefix;
@@ -896,7 +912,8 @@ string GenerateLoadPointDot(
                 extraNodes,
                 arrayNode,
                 innerPort,
-                childPrefix
+                childPrefix,
+                mnemoToStr
             );
         }
 
@@ -907,7 +924,7 @@ string GenerateLoadPointDot(
         return "<tr><td port=\"" + port + "\">" + Escape(label + "Array") + "</td></tr>\n";
     }
 
-    label += lp.toStr();
+    label += mnemoToStr.LoadConv(lp);
 
     return "<tr><td port=\"" + port + "\">" + Escape(label) + "</td></tr>\n";
 }
@@ -917,7 +934,8 @@ string GenerateICNodeDot(
     int index,
     const vector<IC_type>& graph,
     vector<DotEdge>& edges,
-    string& extraNodes)
+    string& extraNodes,
+    LoadMnemoToStr& mnemoToStr)
 {
     string nodeName = "IC_" + to_string(index);
 
@@ -930,7 +948,7 @@ string GenerateICNodeDot(
 
     for (auto& ip : *ic)
     {
-        string prefix = "atr " + to_string(ip.atr);
+        string prefix = mnemoToStr.AtrConv(ip.atr);
 
         dot += GenerateLoadPointDot(
             ip.Load,
@@ -939,7 +957,8 @@ string GenerateICNodeDot(
             extraNodes,
             nodeName,
             portCounter,
-            prefix
+            prefix,
+            mnemoToStr
         );
     }
 
@@ -960,7 +979,7 @@ string GraphDisplay::GenerateDot()
     // IC узлы
     for (int i = 0; i < graph.size(); ++i)
     {
-        dot += GenerateICNodeDot(graph[i], i, graph, edges, extraNodes);
+        dot += GenerateICNodeDot(graph[i], i, graph, edges, extraNodes, mnemoToStr);
     }
 
     // массивы (отдельные узлы)

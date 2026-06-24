@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Consts.h"
+#include "List.h"
 #include <string>
 
 class Fl_Tree;
@@ -31,6 +32,7 @@ private:
 	unordered_map<int, Fl_Tree_Item*> treeIcMap;
 	SearchState searchState;
 	GraphStats graphStats;
+	LoadMnemoToStr mnemoToStr; // Преобразователь нагрузки в мнемонику и использованием таблицы лексем 
 
 public:
 	void ProgFU(long int MK, LoadPoint Load, FU* Sender = nullptr) override;

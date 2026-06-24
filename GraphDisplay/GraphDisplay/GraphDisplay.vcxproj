@@ -128,22 +128,35 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="ALU.cpp" />
+    <ClCompile Include="Bus.cpp" />
+    <ClCompile Include="Console.cpp" />
     <ClCompile Include="Consts.cpp" />
     <ClCompile Include="FUini.cpp" />
     <ClCompile Include="GraphCanvas.cpp" />
     <ClCompile Include="GraphDisplay.cpp" />
+    <ClCompile Include="IndFileConvertOld.cpp" />
     <ClCompile Include="IntAlu.cpp" />
+    <ClCompile Include="JSON-OAConeverter.cpp" />
+    <ClCompile Include="List.cpp" />
     <ClCompile Include="LocationTable.cpp" />
     <ClCompile Include="Millicom.cpp" />
+    <ClCompile Include="Search.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="ALU.h" />
+    <ClInclude Include="Bus.h" />
+    <ClInclude Include="Console.h" />
     <ClInclude Include="Consts.h" />
     <ClInclude Include="FUini.h" />
     <ClInclude Include="GraphCanvas.h" />
     <ClInclude Include="GraphDisplay.h" />
+    <ClInclude Include="IndFileConvertOld.h" />
     <ClInclude Include="IntAlu.h" />
+    <ClInclude Include="JSON-OAConeverter.h" />
+    <ClInclude Include="List.h" />
     <ClInclude Include="LocationTable.h" />
+    <ClInclude Include="MnemoList.h" />
+    <ClInclude Include="Search.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

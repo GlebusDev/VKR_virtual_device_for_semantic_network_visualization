@@ -28,7 +28,8 @@ void GraphCanvas::ProcessLoadPoint(
     const string& currentNode,
     int& portCounter,
     const string& prefix,
-    vector<string>& currentContent)
+    vector<string>& currentContent,
+    LoadMnemoToStr& mnemoToStr)
 {
     int currentPortIdx = portCounter++;
     string label = prefix + (lp.isConst() ? " # " : " = ");
@@ -63,7 +64,7 @@ void GraphCanvas::ProcessLoadPoint(
         for (int i = 0; i < (int)arr->size(); ++i)
         {
             string childPrefix = "i " + to_string(i);
-            ProcessLoadPoint((*arr)[i], graph, bridge, arrayNodeId, innerPort, childPrefix, arrayRows);
+            ProcessLoadPoint((*arr)[i], graph, bridge, arrayNodeId, innerPort, childPrefix, arrayRows, mnemoToStr);
         }
 
         bridge.nodes[arrayIdxInBridge].content = arrayRows;
@@ -74,10 +75,10 @@ void GraphCanvas::ProcessLoadPoint(
         return;
     }
 
-    currentContent.push_back(label + lp.toStr());
+    currentContent.push_back(label + mnemoToStr.LoadConv(lp));
 }
 
-void GraphCanvas::PrepareCanvasData(IC_type graphUk, LayoutBridge& bridge)
+void GraphCanvas::PrepareCanvasData(IC_type graphUk, LayoutBridge& bridge, LoadMnemoToStr& mnemoToStr)
 {
     GraphStats graphStats;
     ICVect graph = GraphDisplay::TraverseGraph(graphUk, graphStats);
@@ -98,8 +99,8 @@ void GraphCanvas::PrepareCanvasData(IC_type graphUk, LayoutBridge& bridge)
 
         for (auto& ip : *graph[i])
         {
-            string prefix = "atr " + to_string(ip.atr);
-            ProcessLoadPoint(ip.Load, graph, bridge, nodeName, portCounter, prefix, content);
+            string prefix = mnemoToStr.AtrConv(ip.atr);
+            ProcessLoadPoint(ip.Load, graph, bridge, nodeName, portCounter, prefix, content, mnemoToStr);
         }
 
         bridge.nodes[nodeIdx].content = content;

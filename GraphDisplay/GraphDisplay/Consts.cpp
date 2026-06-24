@@ -1,4 +1,4 @@
-#include "Consts.h"
+﻿#include "Consts.h"
 #include <iostream>
 #include <string>
 #include <stdlib.h>
@@ -42,7 +42,7 @@ long int LoadPoint::DataSize() // Выдать размер данных в на
 	{
 	case Dbool: return 1;
 	case Dchar: return 2;
-	case Tmk:
+	case TMk:
 	case Dint:
 	case Dfloat: return 4;
 	case Ddouble: return 8;
@@ -136,7 +136,7 @@ bool LoadPoint::isInt() {
 		case 1: return true;
 		case 2: if (((IC_type)Point)->at(Ind / 3).Load.Point == nullptr) return false; t = ((IC_type)Point)->at(Ind / 3).Load.Type;
 		}
-	return t >> 1 == Dint || t >> 1 == DMk;
+	return t >> 1 == Dint || t>>1 == DMk;
 }; // Целое число?
 
 bool LoadPoint::isIntBool() {
@@ -301,6 +301,43 @@ bool LoadPoint::isMk() {
 	return Point != nullptr && t >> 1 == DMk;
 }; // Милликоманда?
 
+bool LoadPoint::isAtr() { // Атрибут или милликоманда?
+	if (Point == nullptr) return false;
+	register unsigned int t = Type;
+	if (Type >> 1 == DLoadVectInd) {
+		register int N = ((LoadVect_type)Point)->size();
+		if (N <= Ind || N < -Ind || ((LoadVect_type)Point)->at(N * (Ind < 0) + Ind).Point == nullptr) return false;
+		t = ((LoadVect_type)Point)->at(N * (Ind < 0) + Ind).Type;
+	}
+	else if (Type >> 1 == DICInd)
+		if (Ind < 0 || Ind / 3 >= ((IC_type)Point)->size()) return false;
+		else switch (Ind % 3) {
+		case 0: return false;
+		case 1: return (Ind / 3 >= ((IC_type)Point)->at(Ind / 3).atr >= 0) ? true : false; // Если атрибут неотрицательный, то он считается милликомандой
+		case 2: if (((IC_type)Point)->at(Ind / 3).Load.Point == nullptr) return false; t = ((IC_type)Point)->at(Ind / 3).Load.Type;
+		}
+	return Point != nullptr && (t >> 1 == DAtr);
+}; // Милликоманда?
+
+bool LoadPoint::isAtrMk() { // Атрибут или милликоманда?
+	if (Point == nullptr) return false;
+	register unsigned int t = Type;
+	if (Type >> 1 == DLoadVectInd) {
+		register int N = ((LoadVect_type)Point)->size();
+		if (N <= Ind || N < -Ind || ((LoadVect_type)Point)->at(N * (Ind < 0) + Ind).Point == nullptr) return false;
+		t = ((LoadVect_type)Point)->at(N * (Ind < 0) + Ind).Type;
+	}
+	else if (Type >> 1 == DICInd)
+		if (Ind < 0 || Ind / 3 >= ((IC_type)Point)->size()) return false;
+		else switch (Ind % 3) {
+		case 0: return false;
+		case 1: return (Ind / 3 >= ((IC_type)Point)->at(Ind / 3).atr >= 0) ? true : false; // Если атрибут неотрицательный, то он считается милликомандой
+		case 2: if (((IC_type)Point)->at(Ind / 3).Load.Point == nullptr) return false; t = ((IC_type)Point)->at(Ind / 3).Load.Type;
+		}
+	return Point != nullptr && (t >> 1 == DMk || t >> 1 == DAtr);
+}; // Милликоманда?
+
+
 bool LoadPoint::isVect() {
 	if (Point == nullptr) return false;
 	register unsigned int t = Type;
@@ -336,6 +373,12 @@ bool LoadPoint::isVectIndVectInd()  // Индексированный элеме
 		case 2: if (((IC_type)Point)->at(Ind / 3).Load.Point == nullptr) return false; t = ((IC_type)Point)->at(Ind / 3).Load.Type;
 		}
 	return (t >> 1) == DLoadVectInd;
+}
+
+bool LoadPoint::isEmptyIC() // Определить указывает ли ссылка на пустую ИК
+{
+	if (!isIC()) return false;
+	return ((IC_type)Point)->size() == 0;
 }
 
 bool LoadPoint::isIC() // Определить указывает ли ссылка на ИК
@@ -434,7 +477,7 @@ LoadPoint LoadPoint::IndLoadReturn() // Возвратить указатель 
 			if (LP.Ind < 0 || LP.Ind / 3 >= ((IC_type)LP.Point)->size()) return {};
 			else switch (LP.Ind % 3) {
 			case 0: LP = { TIP, &((IC_type)LP.Point)->at(LP.Ind / 3) }; break;
-				//			case 1: LP = LP.IC()->at(LP.Ind / 3).Load;  break;
+//			case 1: LP = LP.IC()->at(LP.Ind / 3).Load;  break;
 			case 1:LP = { Tint, &((IC_type)LP.Point)->at(LP.Ind / 3).atr }; break;
 			case 2: LP = ((IC_type)LP.Point)->at(LP.Ind / 3).Load;  break;
 			}
@@ -528,6 +571,7 @@ long int LoadPoint::toInt(long int define) { // Перевод в integer
 	case Ddouble: return (long int)*(double*)LP.Point; break;
 	case Dfloat: return (long int)*(float*)LP.Point; break;
 	case DMk:
+	case DAtr:
 	case Dint: return *(long int*)LP.Point; break;
 	case Dbool: return *(bool*)LP.Point; break;
 	case Dstring: return atoi((*(string*)LP.Point).c_str());
@@ -1126,7 +1170,9 @@ int LoadPoint::Write(LoadPoint x) // Записать величину из на
 			return 0;
 		}
 	}
-	LP = x.Clone();
+	//LP = x.Clone();
+	if(LP.Type==TLoad)
+		*(LoadPoint*)LP.Point = x;
 	return 0;
 }
 template <typename T>
@@ -1294,7 +1340,7 @@ void* LoadPoint::VarClone() // Вернуть ссылку на клониров
 	case Dchar: return new char(*(char*)Point);
 	case Dbool: return new bool(*(bool*)Point);
 	case DPPoint: return new (void*)(*(void**)Point);
-	case DIP: { IC_type t = new vector<ip>; t->push_back(*(ip*)Point); return t; }
+	case DIP: {IC_type t = new vector<ip>; t->push_back(*(ip*)Point); return t; }
 	case DIC: return ICCopy(*this).Point;
 	case DLoadVect: {
 		LoadVect_type t = new vector<LoadPoint>;
@@ -1315,7 +1361,7 @@ void LoadPoint::VarDel() // Удаление нагрузки ИП
 	case Cfloat: delete (float*)Point; break;
 		//	case Cdouble: delete (double*)Point; break;
 	case Cchar: delete (char*)Point; break;
-		//	case Cbool: delete (bool*)Point; break;
+//	case Cbool: delete (bool*)Point; break;
 	case CPPoint: delete (void**)Point; break;
 	case CLoadVect: ((vector<LoadPoint>*)Point)->resize(0); delete ((vector<LoadPoint>*)Point); break;
 	}
@@ -1338,18 +1384,18 @@ void LoadPoint::Copy(LoadPoint LP)
 		Point = LP.Point;
 		return;
 	}
-	switch (Type)
+	switch (Type>>1)
 	{
-	case Cstring: Point = new string(*(string*)LP.Point); break;
-	case Cint: Point = new int(*(int*)LP.Point); break;
-	case Cfloat: Point = new float(*(float*)LP.Point); break;
-	case Cdouble: Point = new double(*(double*)LP.Point); break;
-	case Cchar: Point = new char(*(char*)LP.Point); break;
-	case Cbool: Point = new bool(*(bool*)LP.Point); break;
-	case CPPoint: Point = new (void*)(*(void**)LP.Point); break;
-	case CIP: // ???
+	case Dstring: Point = new string(*(string*)LP.Point); break;
+	case Dint: Point = new int(*(int*)LP.Point); break;
+	case Dfloat: Point = new float(*(float*)LP.Point); break;
+	case Ddouble: Point = new double(*(double*)LP.Point); break;
+	case Dchar: Point = new char(*(char*)LP.Point); break;
+	case Dbool: Point = new bool(*(bool*)LP.Point); break;
+	case DPPoint: Point = new (void*)(*(void**)LP.Point); break;
+	case DIP: // ???
 		break;
-	case CIC:
+	case DIC:
 		Point = ICCopy(LP).Point;
 		break;
 	}
@@ -1392,8 +1438,7 @@ void LoadPoint::VectorPrint(unsigned int Type, void* P, map<long int, string > A
 		for (auto t = (*((vector<string>*)P)).begin(); t != (*(vector<string>*)P).end(); t++)
 			cout << *t << (t == (*((vector<string>*)P)).begin() - 1 ? Sep : "");
 		cout << ArrayBracketFin;
-		break;
-	}
+		break; }
 	case Dint: {
 		cout << ArrayBracketStart;
 		for (auto t = (*((vector<int>*)P)).begin(); t != (*(vector<int>*)P).end(); t++)
@@ -1452,8 +1497,7 @@ void LoadPoint::MatrixPrint(unsigned int Type, void* P, map<long int, string > A
 		for (auto t = (*((vector< vector<string>>*)P)).begin(); t != (*(vector < vector<string>>*)P).end(); t++)
 			VectorPrint(Type - 1000, (void*)&(*t), AtrMnemo, offset, Sep, End, ArrayBracketStart, ArrayBracketFin);
 		cout << ArrayBracketFin;
-		break;
-	}
+		break; }
 	case Dint: {
 		cout << ArrayBracketStart;
 		for (auto t = (*((vector < vector<long int>>*)P)).begin(); t != (*(vector < vector<long int>>*)P).end(); t++)
@@ -1507,7 +1551,7 @@ void LoadPoint::MatrixPrint(unsigned int Type, void* P, map<long int, string > A
 // AdrMap - список ссылок уже пройденных ИК при выводе ОА-графа
 void LoadPoint::print(map<long int, string > AtrMnemo, string offset, string Sep, string End, string quote, string ArrayBracketStart, string ArrayBracketFin, int VectCol, map<void*, int>* AdrMap)
 {
-	LoadPoint LP = IndLoadReturn();
+	LoadPoint LP =IndLoadReturn();
 	if (LP.Point == nullptr)
 	{
 		cout << "null";
@@ -1545,27 +1589,27 @@ void LoadPoint::print(map<long int, string > AtrMnemo, string offset, string Sep
 				break;
 		*/
 	{
-		/*		LoadPoint LP = *this;
-				while (LP.isVectInd() || LP.isICInd())
-					if (Type >> 1 == DLoadVectInd) {
-						register int N = ((LoadVect_type)Point)->size();
-						if (N <= Ind || N < -Ind || ((LoadVect_type)Point)->at(N * (Ind < 0) + Ind).Point == nullptr) return; // Ошибка индекса
-						LP = ((LoadVect_type)Point)->at(N * (Ind < 0) + Ind);
-					}
-					else if (Type >> 1 == DICInd)
-						if (Ind < 0 || Ind / 3 >= ((IC_type)Point)->size()) return; // Ошибка индекса
-						else switch (Ind % 3) {
-						case 0: LP = { TIP, &((IC_type)Point)->at(Ind / 3) }; break;
-						case 1: LP = { Tint, &((IC_type)Point)->at(Ind / 3).atr }; break;
-						case 2: if (((IC_type)Point)->at(Ind / 3).Load.Point == nullptr) return; LP = ((IC_type)Point)->at(Ind / 3).Load;
-						}
-		*/
+/*		LoadPoint LP = *this;
+		while (LP.isVectInd() || LP.isICInd())
+			if (Type >> 1 == DLoadVectInd) {
+				register int N = ((LoadVect_type)Point)->size();
+				if (N <= Ind || N < -Ind || ((LoadVect_type)Point)->at(N * (Ind < 0) + Ind).Point == nullptr) return; // Ошибка индекса
+				LP = ((LoadVect_type)Point)->at(N * (Ind < 0) + Ind);
+			}
+			else if (Type >> 1 == DICInd)
+				if (Ind < 0 || Ind / 3 >= ((IC_type)Point)->size()) return; // Ошибка индекса
+				else switch (Ind % 3) {
+				case 0: LP = { TIP, &((IC_type)Point)->at(Ind / 3) }; break;
+				case 1: LP = { Tint, &((IC_type)Point)->at(Ind / 3).atr }; break;
+				case 2: if (((IC_type)Point)->at(Ind / 3).Load.Point == nullptr) return; LP = ((IC_type)Point)->at(Ind / 3).Load;
+				}
+*/
 		if (LP.Type >> 1 == DIP)
 		{
 			if (AtrMnemo.count(((ip*)LP.Point)->atr))
-				cout << AtrMnemo[((ip*)LP.Point)->atr] << " = ";
+				cout << AtrMnemo[((ip*)LP.Point)->atr] <<  " = ";
 			else
-				cout << ((ip*)LP.Point)->atr << ((((ip*)LP.Point)->Load.Type % 2 == 0) ? " = " : " # ");
+				cout << ((ip*)LP.Point)->atr << ((((ip*)LP.Point)->Load.Type%2==0) ? " = " : " # ");
 			((ip*)LP.Point)->Load.print();
 			break;
 		}
@@ -1620,7 +1664,7 @@ void LoadPoint::print(map<long int, string > AtrMnemo, string offset, string Sep
 				Point)->size()) cout << Sep;
 			c++;
 		}
-		cout << ArrayBracketFin << endl;
+		cout << ArrayBracketFin<< endl;
 		break;
 	}
 	case TLoadVectInd:
@@ -1662,6 +1706,9 @@ void FU::CommonMk(long int Mk, LoadPoint Load, FU* Sender)
 	}
 	switch (Mk)
 	{
+	case 937: // MkRedirectSet Установть МК для переадресации на другое ФУ (устанавливается начало диапазона МК для другого ФУ
+		MkRedirect = Load.toInt();
+		break;
 	case 936: //ExecCouterSet Установить количество повторений программы
 		ExecRepeat = Load.toInt(1);
 		break;
@@ -1724,7 +1771,7 @@ void FU::CommonMk(long int Mk, LoadPoint Load, FU* Sender)
 		}
 		break;
 	case 941: //
-		break;
+	break;
 	case 946: // FUMkRangeSet Устаровить интервал индексов МК
 		FUMkRange = Load.toInt();
 		break;
@@ -1735,7 +1782,7 @@ void FU::CommonMk(long int Mk, LoadPoint Load, FU* Sender)
 		Load.Write(Parent);
 		break;
 	case 943: // ParentOutMk Выдать МК со ссылкой на родителя
-		MkExec(Load, { CFU,Parent });
+		MkExec(Load, {CFU,Parent });
 		break;
 	case 919: // AccumPointerSet Установить ссылку на аккумулятор
 		if (Load.Type >> 1 == Ddouble)
@@ -1859,15 +1906,15 @@ void FU::CommonMk(long int Mk, LoadPoint Load, FU* Sender)
 		break;
 	case ContextOutMkMk: // 999 ContextOutMK Выдать милликоманду с указателем на контекст ФУ
 		if (Load.isInt())
-			Bus->ProgFU(Load.toInt(), { TFU, this }, this);
+			Bus->ProgFU(Load.toInt(), {TFU, this}, this);
 		//MkExec(Load, { TFU, this });
 		break;
 	case BreakMk: //Выход из циклов
-		CycleStop = Load.toInt(1);
+	    CycleStop = Load.toInt(1);
 		if (CycleStop < 0) CycleStop = 0;
 		break;
 	case NextMk: // Продолжение циклов
-		CycleStop = -Load.toInt(1); // При CycleStop < 0 выполняется оператор Continue
+		CycleStop = - Load.toInt(1); // При CycleStop < 0 выполняется оператор Continue
 		if (CycleStop > 0) CycleStop = 0;
 		break;
 	case MkGlobalRangeSet: // Установить глобальный адрес МК для ФУ
@@ -1882,15 +1929,19 @@ void FU::CommonMk(long int Mk, LoadPoint Load, FU* Sender)
 	case 917: // EventserSet Установить указатель на контроллер событий
 		if (Modeling == nullptr) Modeling = new FUModeling();
 		Modeling->eventser = (FU*)Load.Point;
+		break;	
+	case 938: // Заблокировать выполнение всех программ для ФУ
+		ProgsBlock = Load.toBool();
 		break;
-	}
+}
+
 }
 
 // Запуск программы
 // CycleType тип цикла: 0 - без цикла, 1 - цикл, 2 - цикл с постусловием
 void FU::ProgExec(void* UK, unsigned int CycleMode, FU* ProgBus, vector<ip>::iterator* Start) // Исполнение программы из ИК
 {
-
+	if (ProgsBlock) return;
 	if (UK == nullptr)
 		if (Prog != nullptr)
 			UK = Prog;
@@ -1912,7 +1963,7 @@ void FU::ProgExec(void* UK, unsigned int CycleMode, FU* ProgBus, vector<ip>::ite
 			CycleStop = 0; // Счетчик выходов из циклов (если отрицательная величина, то Продолжение цикла)
 			for (auto i = Start == nullptr ? Uk->begin() : *Start; i != Uk->end(); i++)
 			{
-				if (i->atr == GotoAtr) // Переход на другую ИК
+				if (i->atr == SubIC) // Переход на другую ИК
 				{
 					ProgExec(i->Load, CycleMode, ProgBus, Start);
 					return;
@@ -1984,10 +2035,10 @@ void FU::ProgExec(void* UK, unsigned int CycleMode, FU* ProgBus, vector<ip>::ite
 	ExecCounter.pop_back();
 }
 
-void FU::ProgNExec(vector<void*> Uk) // Исполнение нескольких программ из ИК
+void FU::ProgNExec(vector<void *> Uk) // Исполнение нескольких программ из ИК
 {
-
-	for (auto i : Uk)
+	
+	for (auto i: Uk)
 		ProgExec(i); // Выполнение каждой программы из списка
 }
 // Запуск программы по указателю из нарузки ИП
@@ -2006,7 +2057,7 @@ void FU::ProgExec(LoadPoint Uk, unsigned int CycleMode, FU* Bus, vector<ip>::ite
 
 void FU::MkExec(long int MK, LoadPoint Load, void* Receiver, bool Ext) // Выдача МК с нагрузкой
 {
-	if (MK < FUMkRange && !Ext && (Receiver == nullptr || Receiver == Bus)) // Если МК адресована самому ФУ
+	if (MK < FUMkRange && !Ext && (Receiver==nullptr || Receiver==Bus)) // Если МК адресована самому ФУ
 		ProgFU(MK, Load, this);
 	else
 		if (Receiver != nullptr)
@@ -2017,10 +2068,10 @@ void FU::MkExec(long int MK, LoadPoint Load, void* Receiver, bool Ext) // Выд
 
 void FU::MkExec(LoadPoint Mk, LoadPoint Load, void* Receiver, bool Ext) // Выдача МК с нагрузкой
 {
-	if (Mk.Point != nullptr && Mk.isInt() && Mk.Point != nullptr)
+	if (Mk.Point!=nullptr && Mk.isInt() && Mk.Point != nullptr)
 	{
 		register long MK = Mk.toInt();
-		if (MK < FUMkRange && !Ext) // Если МК адресована сомому ФУ
+		if (MK < FUMkRange && !Ext) // Если МК адресована самому ФУ
 			ProgFU(MK, Load, this);
 		else
 			if (Receiver != nullptr)
@@ -2196,14 +2247,14 @@ void FU::MkAwait(long int MK, LoadPoint Load, FU* Sender, double Delay) // ?????
 		return;
 	}
 	double t;
-	ip IP = { MK, Load };
-	//	LoadPoint LP = { Tdouble, &t };
-	//	Modeling->eventser->ProgFU(EventserCurrentTimeOutMk, LP, this); // ????? ??????? ????? ?? ??????????? ???????
-	//	Modeling->qAwaitMk.insert({ t + Delay, {MK, Load, Sender} }); // ????????? ????? ?????????? ??????? ?? ? ??????? ????????
+	ip IP= {MK, Load};
+//	LoadPoint LP = { Tdouble, &t };
+//	Modeling->eventser->ProgFU(EventserCurrentTimeOutMk, LP, this); // ????? ??????? ????? ?? ??????????? ???????
+//	Modeling->qAwaitMk.insert({ t + Delay, {MK, Load, Sender} }); // ????????? ????? ?????????? ??????? ?? ? ??????? ????????
 
 	Modeling->eventser->ProgFU(EventserFUSetMk, { CFU, this }, this); // ????????? ????? ??????? ? ?????? ????????? ???????
 	Modeling->eventser->ProgFU(EventTimeSetMk, { Cdouble, &Delay }, this); // Установить вреям задержки ожидаемой МК
-	Modeling->eventser->ProgFU(AwaitMkSetMk, { CIP, &IP }, this); // ????????? ????? ??????? ? ?????? ????????? ???????
+	Modeling->eventser->ProgFU(AwaitMkSetMk, { CIP, &IP}, this); // ????????? ????? ??????? ? ?????? ????????? ???????
 }
 /*
 void FU::Scheduling(bool SchedulerFlag)
@@ -2274,7 +2325,7 @@ void FUModeling::EventModelingPrint() // Вывести состояние мо�
 		cout << i.atr << "=" << i.Load.Type << endl;
 	cout << "qAwaitMk: " << endl;
 	for (auto i : qAwaitMk)
-		cout << "Time: " << i.first << " MK: " << i.second.atr << "=" << i.second.Load.Type << endl;
+		cout << "Time: " << i.first << " MK: "<< i.second.atr << "=" << i.second.Load.Type << endl;
 }
 
 bool LoadCmp(LoadPoint x, LoadPoint y) // Сравнение двух нагрузок ИП
@@ -2421,7 +2472,7 @@ bool AtrProgExec(vector<ip>* Prog, long int Atr, FU* Bus, bool AfterContinue)
 	return false;
 }
 
-ip* AtrFind(void* IC, long int Atr) // Поиск в ИК ИП с заданным атрутом
+ip* AtrSearchIP(void* IC, long int Atr) // Поиск в ИК ИП с заданным атрутом
 {
 	if (IC == nullptr) return nullptr;
 	auto uk = (*(IC_type)IC).begin();
@@ -2517,12 +2568,12 @@ void* MakeLoadFromDouble(double x, unsigned int Type) // Создать нагр
 
 LoadVect_type LoadPoint::toVect() // Возвращает укаазатель на вектор
 {
-	//	if (!isVect()) return nullptr;
+//	if (!isVect()) return nullptr;
 	return (LoadVect_type)Point;
 }
 IC_type LoadPoint::IC() // Возвращает указатель на ИК
 {
-	//	if (!isIC()) return nullptr;
+//	if (!isIC()) return nullptr;
 	return (IC_type)Point;
 }
 
@@ -2554,7 +2605,7 @@ LoadPoint CopyAdrCorrect(LoadPoint OriginalIC, LoadPoint CopyIC, LoadPoint Adr, 
 	if (Adr.Point == OriginalIC.Point)
 		if (Adr.isICInd())
 			return { TICInd + (CopyIC.Type & 1) , CopyIC.Point, Adr.Ind };
-		else if (Adr.isVectInd())
+		else if(Adr.isVectInd())
 			return { TLoadVectInd + (CopyIC.Type & 1) , CopyIC.Point, Adr.Ind };
 		else
 			return CopyIC;
@@ -2564,7 +2615,7 @@ LoadPoint CopyAdrCorrect(LoadPoint OriginalIC, LoadPoint CopyIC, LoadPoint Adr, 
 		if (i._Ptr == Adr.Point) return { TIP, j._Ptr };
 		if (&(i->atr) == Adr.Point) return { Tint, &(j->atr) };
 		if (&(i->Load) == Adr.Point) return { TLoad, &(j->Load) };
-		//		if (i->Load.Point == Adr.Point) return j->Load;
+//		if (i->Load.Point == Adr.Point) return j->Load;
 		if (i->Load.isIC())
 		{
 			LoadPoint LP = CopyAdrCorrect(i->Load, j->Load, Adr, buf);
@@ -2575,3 +2626,102 @@ LoadPoint CopyAdrCorrect(LoadPoint OriginalIC, LoadPoint CopyIC, LoadPoint Adr, 
 	}
 	return {};
 }
+
+string LoadMnemoToStr::LoadConv(LoadPoint Load) // Перевод в текст нагрузки
+{
+	if(Load.isNil()) return "";
+	if (Load.isAtrMk()) return AtrConv(Load.toInt());
+	//if (Load.isInt())return AtrConv(Load.toInt()); // !!! Заглушка
+	return Load.toStr(); // Фесли не распознано
+}
+
+string LoadMnemoToStr::AtrConv(long Atr)           //  Перевод в текст Атрибута
+{
+	if ((void*)MnemoList == nullptr) return to_string(Atr);
+	bool ProgsBlock = MnemoList->ProgsBlock;
+	MnemoList->ProgsBlock = true; // Заблокировать выполнение всех программа для ФУ поиска лексем
+	if (Atr < 0) { // Атрибут
+		LoadPoint LP = {0,nullptr};
+		void* UK=nullptr;
+		vector<ip> IP = { { _AtrAtr, {Cint, &Atr} } };
+		vector<ip> IP2 = { { _MnemoAtr, {0, nullptr} }};
+		MnemoList->ProgFU(_ListFindAndMk, { CIC, (void*)&IP });
+		MnemoList->ProgFU(_ListFindAndLineMk, { CIC, (void*)&IP2 });
+//		MnemoList->ProgFU(415, { TIP, &UK });
+		MnemoList->ProgFU(_ListLoadOutMk, { TLoad, &LP });
+		if (LP.isNil()) return to_string(Atr);
+		MnemoList->ProgsBlock = ProgsBlock;
+		return LP.toStr();
+	}
+	else // Милликоманда
+	{
+		long Mk = Atr;
+		long ShortMk = Mk % MkRange;
+		long MkRangeStart = Mk - ShortMk;
+		MnemoList->ProgsBlock = true;
+		vector<ip> IP = { { _FUMkBegRangeAtr, {Cint, &MkRangeStart} } };
+		vector<ip> IPMkList = { { _MkListAtr, {0, nullptr} } };
+		vector<ip> IPMk = { { _MkAtr, {Cint, &ShortMk} } };
+		vector<ip> IPMnemo = { { _MnemoAtr, {0, nullptr} } };
+		string FuName, MkName;
+		// Поиск Атрибута Диапазона МК
+		LoadPoint Uk = { 0, nullptr };
+		MnemoList->ProgFU(_ListFindAndMk, { CIC, &IP });
+		MnemoList->ProgFU(_ListLoadOutMk, { TLoad, &Uk });
+		if (Uk.Point == nullptr) return to_string(Atr);
+		// Поиск имени ФУ
+		Uk = { 0, nullptr };
+		MnemoList->ProgFU(_ListFindAndLineMk, { CIC, &IPMnemo });
+		MnemoList->ProgFU(_ListLoadOutMk, { TLoad, &Uk });
+		if (Uk.Point == nullptr) return to_string(Atr);
+		FuName=Uk.toStr(); // Запомнить название ФУ
+
+		// Поиск списка списка МК
+		Uk = { 0, nullptr };
+		MnemoList->ProgFU(_ListFindAndLineMk, { CIC, &IPMkList });
+		MnemoList->ProgFU(_ListLoadOutMk, { TLoad, &Uk });
+		if (Uk.Point == nullptr) return to_string(Atr);
+
+		MnemoList->ProgFU(_ListSubDownMk, { CAtr, &_MkListAtr }); // Переход в список МК
+		  
+		//Поиск МК
+		Uk = { 0, nullptr };
+		MnemoList->ProgFU(_ListFindAndMk, { CIC, &IPMk });
+		MnemoList->ProgFU(_ListLoadOutMk, { TLoad, &Uk });
+		if (Uk.Point == nullptr)
+		{
+			MnemoList->ProgFU(_ListSubUpMk, { 0, nullptr }); // Возвращение к корневому списку
+			return to_string(Atr);
+		}
+		// Поиск мнемоники МК
+		Uk = { 0, nullptr };
+		MnemoList->ProgFU(_ListFindAndLineMk, { CIC, &IPMnemo });
+		MnemoList->ProgFU(_ListLoadOutMk, { TLoad, &Uk });
+		if (Uk.Point == nullptr) return to_string(Atr);
+		MkName=Uk.toStr(); // Запомнить название Mk
+
+		MnemoList->ProgFU(_ListSubUpMk, { 0, nullptr }); // Возвращение к корневому списку
+
+		MnemoList->ProgsBlock = ProgsBlock;
+		return FuName + "." + MkName;
+	}
+}
+	void LoadMnemoToStr::ListSet(LoadPoint Load) // Установить ссылку на список или ФУ списка
+	{
+		if (Load.isNil()) // Обнуление указателя на ФУ список
+		{
+			//if (MnemoList != nullptr && !MnemoListExt) delete (List*)MnemoList;
+			MnemoList = nullptr;
+		}
+		else if (Load.isFU()) {
+			//if (MnemoList != nullptr && !MnemoListExt) delete (List*)MnemoList;
+			MnemoList = (FU*)Load.Point;
+		}
+//		else if (Load.isIC())
+//		{
+//			if (MnemoList == nullptr)
+//				MnemoList = new List(Bus, nullptr);
+//			MnemoList->ProgFU(1, Load, nullptr); // Установка списка лексем в ФУ списка
+//		}
+	}
+

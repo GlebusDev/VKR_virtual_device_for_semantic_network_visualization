@@ -91,7 +91,7 @@ private:
 public:
     GraphCanvas(int x, int y, int w, int h, const vector<NodeData>& nodes, const vector<EdgeData>& connections);
     
-    static void PrepareCanvasData(IC_type graphUk, LayoutBridge& bridge);
+    static void PrepareCanvasData(IC_type graphUk, LayoutBridge& bridge, LoadMnemoToStr& mnemoToStr);
 
     void ApplyLayout();
 
@@ -101,7 +101,8 @@ public:
 
 private:
     static void ProcessLoadPoint(LoadPoint& lp, const vector<IC_type>& graph, LayoutBridge& bridge,
-        const string& currentNode, int& portCounter, const string& prefix, vector<string>& currentContent);
+        const string& currentNode, int& portCounter, const string& prefix, vector<string>& currentContent,
+        LoadMnemoToStr& mnemoToStr);
 
     bool HasAnySelection();
 
